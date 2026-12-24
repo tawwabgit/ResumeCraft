@@ -309,10 +309,10 @@ export function partitionBlocksIntoPages({
 }
 
 /**
- * Calculates page layout parameters based on measured content height and user mode.
+ * Calculates page layout parameters based on user mode and the content height measured in each density.
  */
-export function computePageFit({ unconstrainedHeight = 900, pageMode = 'auto' }) {
-  const contentExceedsOnePage = unconstrainedHeight > USABLE_PAGE_HEIGHT_NORMAL;
+export function computePageFit({ normalHeight = 900, compactHeight = normalHeight, pageMode = 'auto' }) {
+  const contentExceedsOnePage = normalHeight > USABLE_PAGE_HEIGHT_NORMAL;
 
   let effectivePages = 1;
   let density = 'normal';
@@ -324,14 +324,14 @@ export function computePageFit({ unconstrainedHeight = 900, pageMode = 'auto' })
       effectivePages = 1;
       density = 'compact';
       isCompressed = true;
-      if (unconstrainedHeight > MAX_REASONABLE_ONE_PAGE_HEIGHT) {
+      if (compactHeight > MAX_REASONABLE_ONE_PAGE_HEIGHT) {
         showWarning = true;
       }
       break;
     }
 
     case 'multi_page': {
-      effectivePages = Math.max(2, Math.ceil(unconstrainedHeight / USABLE_PAGE_HEIGHT_NORMAL));
+      effectivePages = Math.max(2, Math.ceil(normalHeight / USABLE_PAGE_HEIGHT_NORMAL));
       density = 'normal';
       isCompressed = false;
       showWarning = false;
@@ -345,14 +345,14 @@ export function computePageFit({ unconstrainedHeight = 900, pageMode = 'auto' })
         density = 'normal';
         isCompressed = false;
         showWarning = false;
-      } else if (unconstrainedHeight <= MAX_REASONABLE_ONE_PAGE_HEIGHT) {
+      } else if (compactHeight <= MAX_REASONABLE_ONE_PAGE_HEIGHT) {
         // Mild overflow: smartly adjust spacing to fit on 1 page cleanly
         effectivePages = 1;
         density = 'compact';
         isCompressed = true;
         showWarning = false;
       } else {
-        effectivePages = Math.max(2, Math.ceil(unconstrainedHeight / USABLE_PAGE_HEIGHT_NORMAL));
+        effectivePages = Math.max(2, Math.ceil(normalHeight / USABLE_PAGE_HEIGHT_NORMAL));
         density = 'normal';
         isCompressed = false;
         showWarning = false;

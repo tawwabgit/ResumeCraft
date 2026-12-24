@@ -10,6 +10,31 @@ import {
   partitionBlocksIntoPages
 } from '../../utils/pageFit';
 
+const PAGE_PADDING = {
+  normal: 'p-8 sm:p-10',
+  compact: 'p-6 sm:p-8',
+};
+
+const MEASURE_CONTAINER_STYLE = {
+  position: 'fixed',
+  left: '-9999px',
+  top: '0',
+  width: `${A4_PAGE_WIDTH_PX}px`,
+  visibility: 'hidden',
+  pointerEvents: 'none',
+  zIndex: -9999,
+  fontFamily: 'Georgia, "Times New Roman", Times, serif',
+};
+
+/** Records the total height of a measurement container and the height of each block inside it. */
+function measureLayout(el) {
+  const blockHeights = {};
+  el.querySelectorAll('[data-block-id]').forEach((blockEl) => {
+    blockHeights[blockEl.getAttribute('data-block-id')] = blockEl.getBoundingClientRect().height;
+  });
+  return { height: el.scrollHeight, blockHeights };
+}
+
 /**
  * Live Resume Preview Component
  * Features:
@@ -27,12 +52,19 @@ export default function ResumePreview({
 }) {
   if (!data) return null;
 
-  const measureContainerRef = useRef(null);
+  const normalMeasureRef = useRef(null);
+  const compactMeasureRef = useRef(null);
   const pageMode = data.pageMode || 'auto';
 
-  // Measured natural unconstrained height (baseline from estimate)
-  const [measuredHeight, setMeasuredHeight] = useState(() => estimateResumeHeight(data));
-  const [measuredBlockHeights, setMeasuredBlockHeights] = useState({});
+  // Natural height of the resume in each density (baseline from estimate). Both are always measured,
+  // so the chosen density can never change the measurements it was chosen from.
+  const [measured, setMeasured] = useState(() => {
+    const height = estimateResumeHeight(data);
+    return {
+      normal: { height, blockHeights: {} },
+      compact: { height, blockHeights: {} },
+    };
+  });
 
   // Extract atomic blocks from centralized resume data
   const allBlocks = useMemo(() => extractResumeBlocks(data), [data]);
@@ -40,35 +72,27 @@ export default function ResumePreview({
   // Compute layout fit details
   const pageFitInfo = useMemo(() => {
     return computePageFit({
-      unconstrainedHeight: measuredHeight,
+      normalHeight: measured.normal.height,
+      compactHeight: measured.compact.height,
       pageMode,
     });
-  }, [measuredHeight, pageMode]);
+  }, [measured, pageMode]);
 
   const { density } = pageFitInfo;
 
-  // Measure rendered DOM heights using the off-screen measurement sandbox
+  // Measure rendered DOM heights using the off-screen measurement sandboxes
   useLayoutEffect(() => {
-    const el = measureContainerRef.current;
-    if (!el) return;
+    const normalEl = normalMeasureRef.current;
+    const compactEl = compactMeasureRef.current;
+    if (!normalEl || !compactEl) return;
 
     const measure = () => {
-      const scrollH = el.scrollHeight;
-      if (scrollH > 0) {
-        setMeasuredHeight(scrollH);
-      }
-
-      // Query and record individual rendered block heights
-      const blockEls = el.querySelectorAll('[data-block-id]');
-      const heights = {};
-      blockEls.forEach((blockEl) => {
-        const id = blockEl.getAttribute('data-block-id');
-        if (id) {
-          const rect = blockEl.getBoundingClientRect();
-          heights[id] = rect.height || blockEl.offsetHeight;
-        }
+      // Nothing can be measured while the preview is hidden
+      if (!normalEl.scrollHeight) return;
+      setMeasured({
+        normal: measureLayout(normalEl),
+        compact: measureLayout(compactEl),
       });
-      setMeasuredBlockHeights(heights);
     };
 
     measure();
@@ -77,20 +101,21 @@ export default function ResumePreview({
       const ro = new ResizeObserver(() => {
         measure();
       });
-      ro.observe(el);
+      ro.observe(normalEl);
+      ro.observe(compactEl);
       return () => ro.disconnect();
     }
-  }, [data, pageMode, density]);
+  }, [data]);
 
   // Partition atomic blocks into physical A4 pages
   const pages = useMemo(() => {
     return partitionBlocksIntoPages({
       blocks: allBlocks,
-      measuredHeights: measuredBlockHeights,
+      measuredHeights: measured[density].blockHeights,
       density,
       pageMode,
     });
-  }, [allBlocks, measuredBlockHeights, density, pageMode]);
+  }, [allBlocks, measured, density, pageMode]);
 
   const effectivePages = Math.max(pages.length, pageFitInfo.effectivePages);
   const scale = zoom / 100;
@@ -113,27 +138,12 @@ export default function ResumePreview({
         }}
       />
 
-      {/* Hidden Off-Screen Measurement Container */}
-      <div
-        ref={measureContainerRef}
-        aria-hidden="true"
-        style={{
-          position: 'fixed',
-          left: '-9999px',
-          top: '0',
-          width: `${A4_PAGE_WIDTH_PX}px`,
-          visibility: 'hidden',
-          pointerEvents: 'none',
-          zIndex: -9999,
-          fontFamily: 'Georgia, "Times New Roman", Times, serif',
-        }}
-        className={density === 'compact' ? 'p-6 sm:p-8' : 'p-8 sm:p-10'}
-      >
-        <ModernTemplate 
-          data={data} 
-          density={density} 
-          isMeasuring={true} 
-        />
+      {/* Hidden Off-Screen Measurement Containers (one per density) */}
+      <div ref={normalMeasureRef} aria-hidden="true" style={MEASURE_CONTAINER_STYLE} className={PAGE_PADDING.normal}>
+        <ModernTemplate data={data} density="normal" isMeasuring={true} />
+      </div>
+      <div ref={compactMeasureRef} aria-hidden="true" style={MEASURE_CONTAINER_STYLE} className={PAGE_PADDING.compact}>
+        <ModernTemplate data={data} density="compact" isMeasuring={true} />
       </div>
 
       {/* Preview Canvas Area */}
@@ -177,9 +187,7 @@ export default function ResumePreview({
                 {/* Independent Physical A4 Page Container */}
                 <div 
                   data-page-index={pageIdx}
-                  className={`resume-page relative w-[794px] bg-white text-neutral-900 shadow-lg shadow-neutral-400/30 border border-neutral-300 rounded-none flex flex-col justify-between transition-all duration-150 ${
-                    density === 'compact' ? 'p-6 sm:p-8' : 'p-8 sm:p-10'
-                  }`}
+                  className={`resume-page relative w-[794px] bg-white text-neutral-900 shadow-lg shadow-neutral-400/30 border border-neutral-300 rounded-none flex flex-col justify-between transition-all duration-150 ${PAGE_PADDING[density]}`}
                   style={{ 
                     width: `${A4_PAGE_WIDTH_PX}px`,
                     minHeight: `${A4_PAGE_HEIGHT_PX}px`,
