@@ -120,7 +120,7 @@ function createGlyphChecker(doc) {
  * Splits the text of a page into runs: neighbouring characters on one line that share a style.
  * Runs are returned in reading order.
  */
-function collectTextRuns(pageEl, hasGlyph) {
+function collectTextRuns(pageEl, scale, hasGlyph) {
   const runs = [];
   const range = document.createRange();
   const walker = document.createTreeWalker(pageEl, NodeFilter.SHOW_TEXT);
@@ -174,7 +174,8 @@ function collectTextRuns(pageEl, hasGlyph) {
           right: rect.right,
           top: rect.top,
           height: rect.height,
-          fontSize: parseFloat(style.fontSize),
+          fontSize: parseFloat(style.fontSize) * scale,
+          scale,
           color: style.color,
           fontStyle,
           cssFont,
@@ -213,9 +214,11 @@ function drawRasterRun(doc, run, x, y, baseline) {
   const height = run.height + pad * 2;
 
   const { canvas, ctx } = createCanvas(width, height);
+  ctx.translate(pad, pad + baseline);
+  ctx.scale(run.scale, run.scale); // The CSS font is the size before "Fit to 1 Page" scaling
   ctx.font = run.cssFont;
   ctx.fillStyle = run.color;
-  ctx.fillText(run.text.trimEnd(), pad, pad + baseline, textWidth);
+  ctx.fillText(run.text.trimEnd(), 0, 0, textWidth / run.scale);
   doc.addImage(
     canvas,
     'PNG',
@@ -241,13 +244,18 @@ function drawBullet(doc, run, origin, baselineY) {
   doc.text('•', centerX * PT_PER_PX - width / 2, baselineY * PT_PER_PX, { charSpace: 0 });
 }
 
+/** Draws the text of a page. Returns whether any of it was left out because the page is full. */
 function drawText(doc, pageEl, origin, hasGlyph, getBaselineRatio) {
   const markedItems = new Set();
+  let isCutOff = false;
 
-  collectTextRuns(pageEl, hasGlyph).forEach((run) => {
+  collectTextRuns(pageEl, origin.scale, hasGlyph).forEach((run) => {
     const x = run.left - origin.left;
     const y = run.top - origin.top;
-    if (run.top + run.height > origin.bottom) return;
+    if (run.top + run.height > origin.bottom) {
+      isCutOff = true;
+      return;
+    }
 
     const baseline = run.height * getBaselineRatio(run.cssFont);
     doc.setFont(PDF_FONT, run.fontStyle);
@@ -262,13 +270,15 @@ function drawText(doc, pageEl, origin, hasGlyph, getBaselineRatio) {
     if (run.supported) drawTextRun(doc, run, x, y + baseline);
     else drawRasterRun(doc, run, x, y, baseline);
   });
+
+  return isCutOff;
 }
 
 /** Draws the horizontal rules under section headings. */
 function drawRules(doc, pageEl, origin) {
   pageEl.querySelectorAll('*').forEach((el) => {
     const style = getComputedStyle(el);
-    const thickness = parseFloat(style.borderBottomWidth);
+    const thickness = parseFloat(style.borderBottomWidth) * origin.scale;
     if (!thickness || style.borderBottomStyle === 'none') return;
 
     const rect = el.getBoundingClientRect();
@@ -327,12 +337,18 @@ function addLinks(doc, pageEl, origin) {
 }
 
 /**
- * Returns the top-left corner of a page and the bottom of its content area. Like the preview,
- * the PDF leaves out content that does not fit above the bottom margin.
+ * Returns the top-left corner of a page, the bottom of its content area and the scale "Fit to 1 Page"
+ * applied to its content. Like the preview, the PDF leaves out content that does not fit above the
+ * bottom margin.
  */
 function getPageOrigin(pageEl) {
   const { left, top, bottom } = pageEl.getBoundingClientRect();
-  return { left, top, bottom: bottom - parseFloat(getComputedStyle(pageEl).paddingBottom) + 1 };
+  return {
+    left,
+    top,
+    bottom: bottom - parseFloat(getComputedStyle(pageEl).paddingBottom) + 1,
+    scale: Number(pageEl.querySelector('[data-content-scale]')?.dataset.contentScale) || 1,
+  };
 }
 
 /**
@@ -367,7 +383,7 @@ function createSandbox(source) {
  *
  * @param {string} sourceElementId - ID of the resume canvas container (default: 'resume-preview-canvas')
  * @param {string} fullName - Full name for filename generation
- * @returns {Promise<{ success: boolean, filename: string, effectivePages: number }>}
+ * @returns {Promise<{ success: boolean, filename: string, effectivePages: number, isCutOff: boolean }>}
  */
 export async function exportResumeToPdf(sourceElementId = 'resume-preview-canvas', fullName = '') {
   const source = document.getElementById(sourceElementId);
@@ -387,6 +403,7 @@ export async function exportResumeToPdf(sourceElementId = 'resume-preview-canvas
     const doc = await createDocument(fullName);
     const hasGlyph = createGlyphChecker(doc);
     const getBaselineRatio = createBaselineMeasurer();
+    let isCutOff = false;
 
     for (const [index, pageEl] of pages.entries()) {
       if (index > 0) doc.addPage('a4', 'portrait');
@@ -394,13 +411,13 @@ export async function exportResumeToPdf(sourceElementId = 'resume-preview-canvas
 
       drawRules(doc, pageEl, origin);
       await drawIcons(doc, pageEl, origin);
-      drawText(doc, pageEl, origin, hasGlyph, getBaselineRatio);
+      isCutOff = drawText(doc, pageEl, origin, hasGlyph, getBaselineRatio) || isCutOff;
       addLinks(doc, pageEl, origin);
     }
 
     await doc.save(filename, { returnPromise: true });
 
-    return { success: true, filename, effectivePages: pages.length };
+    return { success: true, filename, effectivePages: pages.length, isCutOff };
   } catch (error) {
     console.error('PDF generation failed:', error);
     throw error;

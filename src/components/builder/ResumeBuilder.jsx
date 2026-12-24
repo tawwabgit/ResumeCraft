@@ -153,8 +153,13 @@ export default function ResumeBuilder({
     setIsGeneratingPdf(true);
 
     try {
-      await exportResumeToPdf('resume-preview-canvas', resumeData?.personalInfo?.fullName);
-      setToast({
+      const { isCutOff } = await exportResumeToPdf('resume-preview-canvas', resumeData?.personalInfo?.fullName);
+      setToast(isCutOff ? {
+        type: 'warning',
+        title: 'Downloaded, but the end is cut off',
+        description: 'Your resume is too long for one page. Shorten it or choose Multiple Pages, then download it again.',
+        duration: 9000,
+      } : {
         type: 'success',
         title: 'Resume Downloaded!',
         description: 'Your print-ready PDF has been generated and saved.',

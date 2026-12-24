@@ -1,4 +1,5 @@
 import React, { useState, useRef, useLayoutEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import ModernTemplate from '../../templates/ModernTemplate';
 import PageFitControls from './PageFitControls';
 import { 
@@ -7,6 +8,7 @@ import {
   computePageFit, 
   estimateResumeHeight,
   extractResumeBlocks,
+  findOnePageScale,
   partitionBlocksIntoPages
 } from '../../utils/pageFit';
 
@@ -14,6 +16,8 @@ const PAGE_PADDING = {
   normal: 'p-8 sm:p-10',
   compact: 'p-6 sm:p-8',
 };
+
+const PAGE_BORDER_PX = 1;
 
 const MEASURE_CONTAINER_STYLE = {
   position: 'fixed',
@@ -33,6 +37,17 @@ function measureLayout(el) {
     blockHeights[blockEl.getAttribute('data-block-id')] = blockEl.getBoundingClientRect().height;
   });
   return { height: el.scrollHeight, blockHeights };
+}
+
+/** Returns the room for content on a "Fit to 1 Page" page with the padding of a measurement container. */
+function getPageContentSize(el) {
+  const style = getComputedStyle(el);
+  const paddingX = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+  const paddingY = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+  return {
+    width: A4_PAGE_WIDTH_PX - paddingX - PAGE_BORDER_PX * 2,
+    height: A4_PAGE_HEIGHT_PX - paddingY - PAGE_BORDER_PX * 2,
+  };
 }
 
 /**
@@ -63,6 +78,7 @@ export default function ResumePreview({
     return {
       normal: { height, blockHeights: {} },
       compact: { height, blockHeights: {} },
+      onePage: { scale: 1, fits: true },
     };
   });
 
@@ -74,11 +90,13 @@ export default function ResumePreview({
     return computePageFit({
       normalHeight: measured.normal.height,
       compactHeight: measured.compact.height,
+      onePageFits: measured.onePage.fits,
       pageMode,
     });
   }, [measured, pageMode]);
 
   const { density } = pageFitInfo;
+  const contentScale = pageMode === 'one_page' ? measured.onePage.scale : 1;
 
   // Measure rendered DOM heights using the off-screen measurement sandboxes
   useLayoutEffect(() => {
@@ -87,11 +105,13 @@ export default function ResumePreview({
     if (!normalEl || !compactEl) return;
 
     const measure = () => {
-      // Nothing can be measured while the preview is hidden
-      if (!normalEl.scrollHeight) return;
       setMeasured({
         normal: measureLayout(normalEl),
         compact: measureLayout(compactEl),
+        onePage:
+          pageMode === 'one_page'
+            ? findOnePageScale(compactEl.firstElementChild, getPageContentSize(compactEl))
+            : { scale: 1, fits: true },
       });
     };
 
@@ -105,7 +125,7 @@ export default function ResumePreview({
       ro.observe(compactEl);
       return () => ro.disconnect();
     }
-  }, [data]);
+  }, [data, pageMode]);
 
   // Partition atomic blocks into physical A4 pages
   const pages = useMemo(() => {
@@ -138,13 +158,23 @@ export default function ResumePreview({
         }}
       />
 
-      {/* Hidden Off-Screen Measurement Containers (one per density) */}
-      <div ref={normalMeasureRef} aria-hidden="true" style={MEASURE_CONTAINER_STYLE} className={PAGE_PADDING.normal}>
-        <ModernTemplate data={data} density="normal" isMeasuring={true} />
-      </div>
-      <div ref={compactMeasureRef} aria-hidden="true" style={MEASURE_CONTAINER_STYLE} className={PAGE_PADDING.compact}>
-        <ModernTemplate data={data} density="compact" isMeasuring={true} />
-      </div>
+      {/* Hidden Off-Screen Measurement Containers (one per density). They sit directly in the body so
+          they can still be measured while the preview is hidden, for example in the form-only view. */}
+      {createPortal(
+        <>
+          <div ref={normalMeasureRef} aria-hidden="true" style={MEASURE_CONTAINER_STYLE} className={PAGE_PADDING.normal}>
+            <div className="flow-root">
+              <ModernTemplate data={data} density="normal" isMeasuring={true} />
+            </div>
+          </div>
+          <div ref={compactMeasureRef} aria-hidden="true" style={MEASURE_CONTAINER_STYLE} className={PAGE_PADDING.compact}>
+            <div className="flow-root">
+              <ModernTemplate data={data} density="compact" isMeasuring={true} />
+            </div>
+          </div>
+        </>,
+        document.body
+      )}
 
       {/* Preview Canvas Area */}
       <div className="w-full flex justify-center overflow-x-auto pb-8 pt-1">
@@ -199,19 +229,33 @@ export default function ResumePreview({
                 >
                   {/* Contained Page Content */}
                   <div className="flex-1 w-full overflow-hidden">
-                    <ModernTemplate 
-                      data={data} 
-                      density={density} 
-                      blocks={pageBlocks}
-                      pageIndex={pageIdx}
-                      totalPages={pages.length}
-                    />
+                    {/* "Fit to 1 Page" lays long content out wider, then scales it down to the page width */}
+                    <div
+                      data-content-scale={contentScale}
+                      className="flow-root"
+                      style={contentScale < 1 ? {
+                        width: `${100 / contentScale}%`,
+                        transform: `scale(${contentScale})`,
+                        transformOrigin: 'top left',
+                      } : undefined}
+                    >
+                      <ModernTemplate
+                        data={data}
+                        density={density}
+                        blocks={pageBlocks}
+                        pageIndex={pageIdx}
+                        totalPages={pages.length}
+                      />
+                    </div>
                   </div>
 
-                  {/* Standard A4 Footer Indicator */}
-                  <footer 
-                    data-preview-only="true" 
-                    className="preview-only-footer mt-auto pt-2 border-t border-neutral-200 flex items-center justify-between text-[10px] text-neutral-400 select-none font-sans"
+                  {/* Standard A4 Footer Indicator. The PDF has no footer, so with "Fit to 1 Page" it sits in the
+                      bottom margin to leave the content as much room as it has in the PDF. */}
+                  <footer
+                    data-preview-only="true"
+                    className={`preview-only-footer pt-2 border-t border-neutral-200 flex items-center justify-between text-[10px] text-neutral-400 select-none font-sans ${
+                      pageMode === 'one_page' ? 'absolute inset-x-6 bottom-0 sm:inset-x-8 sm:bottom-1' : 'mt-auto'
+                    }`}
                   >
                     <div className="flex items-center space-x-2">
                       <span className="font-medium text-neutral-600">ResumeCraft</span>

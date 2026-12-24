@@ -12,6 +12,10 @@ export const A4_PAGE_WIDTH_PX = 794;
 // Threshold above which content cannot reasonably fit on 1 page without severe cramping
 export const MAX_REASONABLE_ONE_PAGE_HEIGHT = 1380;
 
+// "Fit to 1 Page" shrinks long resumes, but not below this scale. Compact body text is 10.5px, so it
+// stays at 7pt or larger on paper, which is about the smallest size that is comfortable to read.
+export const MIN_ONE_PAGE_SCALE = 0.89;
+
 // Usable heights inside an A4 page container (after accounting for padding and footer)
 // Normal: 40px top + 36px bottom + 28px footer ≈ 104px overhead -> 1018.5px usable
 // Compact: 28px top + 24px bottom + 24px footer ≈ 76px overhead -> 1046.5px usable
@@ -309,9 +313,37 @@ export function partitionBlocksIntoPages({
 }
 
 /**
+ * Finds the largest scale at which content fits on one page, down to MIN_ONE_PAGE_SCALE.
+ * Scaled-down content gets a wider layout so it still fills the page, which also changes where lines
+ * wrap. That is why each scale is measured instead of calculated.
+ *
+ * @param {HTMLElement} contentEl - Off-screen copy of the content; its width is changed while measuring
+ * @param {{ width: number, height: number }} available - Size of the content area of a page in px
+ * @returns {{ scale: number, fits: boolean }}
+ */
+export function findOnePageScale(contentEl, available) {
+  let scale = 1;
+  let fits = false;
+
+  for (let percent = 100; percent >= Math.round(MIN_ONE_PAGE_SCALE * 100) && !fits; percent -= 1) {
+    scale = percent / 100;
+    contentEl.style.width = `${available.width / scale}px`;
+    fits = contentEl.getBoundingClientRect().height * scale <= available.height;
+  }
+
+  contentEl.style.width = '';
+  return { scale, fits };
+}
+
+/**
  * Calculates page layout parameters based on user mode and the content height measured in each density.
  */
-export function computePageFit({ normalHeight = 900, compactHeight = normalHeight, pageMode = 'auto' }) {
+export function computePageFit({
+  normalHeight = 900,
+  compactHeight = normalHeight,
+  onePageFits = true,
+  pageMode = 'auto',
+}) {
   const contentExceedsOnePage = normalHeight > USABLE_PAGE_HEIGHT_NORMAL;
 
   let effectivePages = 1;
@@ -324,9 +356,7 @@ export function computePageFit({ normalHeight = 900, compactHeight = normalHeigh
       effectivePages = 1;
       density = 'compact';
       isCompressed = true;
-      if (compactHeight > MAX_REASONABLE_ONE_PAGE_HEIGHT) {
-        showWarning = true;
-      }
+      showWarning = !onePageFits;
       break;
     }
 

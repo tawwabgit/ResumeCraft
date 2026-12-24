@@ -103,13 +103,13 @@ export default function PageFitControls({
         </div>
       </div>
 
-      {/* Warning Callout when forcing extremely large resume onto 1 page */}
+      {/* Warning Callout when a resume is too long for 1 page even at the smallest readable size */}
       {showWarning && (
         <div className="flex items-start space-x-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed animate-in fade-in duration-200">
           <AlertTriangle className="w-4 h-4 text-amber-600 flex-shrink-0 mt-0.5" />
           <div className="flex-1">
             <p className="font-medium text-amber-950">
-              Your resume contains a lot of information. Some content may be difficult to read on one page. Consider using multiple pages.
+              Your resume is too long for one page, so the end of it is cut off. The text is already at its smallest readable size. Shorten your resume or use multiple pages.
             </p>
             <div className="mt-1.5">
               <button

@@ -11,7 +11,8 @@ device.
 - **Live preview** that updates as you type, with zoom and a choice of split, form-only or preview-only view
 - **PDF download** in A4 size with selectable text and clickable links, named after you (for example
   `Your_Name_Resume.pdf`)
-- **Page fitting**: choose Auto Fit, Fit to 1 Page or Multiple Pages
+- **Page fitting**: choose Auto Fit, Multiple Pages, or Fit to 1 Page, which shrinks the text down to a
+  readable minimum and warns you if the resume is still too long
 - **Skill grouping** into categories such as Languages, Frontend, Backend, Databases and Tools
 - **Automatic saving** to the browser's local storage, with a backup copy
 - **Sample data** to see a finished resume straight away, and a clear button to start from blank
