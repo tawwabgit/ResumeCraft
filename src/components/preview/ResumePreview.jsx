@@ -2,6 +2,7 @@ import React, { useState, useRef, useLayoutEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import ModernTemplate from '../../templates/ModernTemplate';
 import PageFitControls from './PageFitControls';
+import ScaledCanvas from './ScaledCanvas';
 import { 
   A4_PAGE_HEIGHT_PX,
   A4_PAGE_WIDTH_PX,
@@ -58,7 +59,7 @@ function getPageContentSize(el) {
  * - Real-time DOM height measurement for precise block-level page allocation
  * - Orphan-heading prevention & natural multi-page section continuation
  * - Smart A4 Page Fit detection with 'auto' (default), 'one_page', and 'multi_page' modes
- * - Interactive zoom scaling (70% to 130%)
+ * - Scaled to fit its column, with interactive zoom (70% to 130%)
  */
 export default function ResumePreview({ 
   data, 
@@ -138,7 +139,6 @@ export default function ResumePreview({
   }, [allBlocks, measured, density, pageMode]);
 
   const effectivePages = Math.max(pages.length, pageFitInfo.effectivePages);
-  const scale = zoom / 100;
 
   const handlePageModeSelect = (newMode) => {
     if (onChangePageMode) {
@@ -177,103 +177,93 @@ export default function ResumePreview({
       )}
 
       {/* Preview Canvas Area */}
-      <div className="w-full flex justify-center overflow-x-auto pb-8 pt-1">
-        {/* Scalable Container for Zoom */}
+      <ScaledCanvas zoom={zoom}>
+        {/* A4 Multi-Page Resume Canvas */}
         <div 
-          style={{
-            transform: `scale(${scale})`,
-            transformOrigin: 'top center',
-            transition: 'transform 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-          }}
-          className="w-full max-w-[794px] flex-shrink-0"
+          id="resume-preview-canvas"
+          data-page-mode={pageMode}
+          data-effective-pages={pages.length}
+          data-density={density}
+          style={{ fontFamily: 'Georgia, "Times New Roman", Times, serif' }}
+          className="w-full flex flex-col items-center space-y-6 select-text"
         >
-          {/* A4 Multi-Page Resume Canvas */}
-          <div 
-            id="resume-preview-canvas"
-            data-page-mode={pageMode}
-            data-effective-pages={pages.length}
-            data-density={density}
-            style={{ fontFamily: 'Georgia, "Times New Roman", Times, serif' }}
-            className="w-full flex flex-col items-center space-y-6 select-text"
-          >
-            {pages.map((pageBlocks, pageIdx) => (
-              <React.Fragment key={`page-${pageIdx}`}>
-                {/* Physical Page Break Indicator (Preview Only — sits BETWEEN page containers) */}
-                {pageIdx > 0 && (
-                  <div
-                    data-preview-only="true"
-                    className="w-full my-4 flex items-center justify-center select-none"
-                  >
-                    <div className="flex items-center space-x-2 px-3.5 py-1.5 bg-neutral-100 border border-neutral-300 text-neutral-800 text-xs font-mono font-medium rounded shadow-xs">
-                      <span>--- End of Page {pageIdx} ---</span>
-                      <span className="px-2 py-0.5 rounded bg-neutral-800 text-white font-sans text-[10px] font-bold tracking-wide">
-                        A4 Page Break
-                      </span>
-                      <span>--- Page {pageIdx + 1} Starts ---</span>
-                    </div>
-                  </div>
-                )}
-
-                {/* Independent Physical A4 Page Container */}
-                <div 
-                  data-page-index={pageIdx}
-                  className={`resume-page relative w-[794px] bg-white text-neutral-900 shadow-lg shadow-neutral-400/30 border border-neutral-300 rounded-none flex flex-col justify-between transition-all duration-150 ${PAGE_PADDING[density]}`}
-                  style={{ 
-                    width: `${A4_PAGE_WIDTH_PX}px`,
-                    minHeight: `${A4_PAGE_HEIGHT_PX}px`,
-                    height: `${A4_PAGE_HEIGHT_PX}px`,
-                    maxHeight: `${A4_PAGE_HEIGHT_PX}px`,
-                    boxSizing: 'border-box',
-                    overflow: 'hidden',
-                  }}
+          {pages.map((pageBlocks, pageIdx) => (
+            <React.Fragment key={`page-${pageIdx}`}>
+              {/* Physical Page Break Indicator (Preview Only — sits BETWEEN page containers) */}
+              {pageIdx > 0 && (
+                <div
+                  data-preview-only="true"
+                  className="w-full my-4 flex items-center justify-center select-none"
                 >
-                  {/* Contained Page Content */}
-                  <div className="flex-1 w-full overflow-hidden">
-                    {/* "Fit to 1 Page" lays long content out wider, then scales it down to the page width */}
-                    <div
-                      data-content-scale={contentScale}
-                      className="flow-root"
-                      style={contentScale < 1 ? {
-                        width: `${100 / contentScale}%`,
-                        transform: `scale(${contentScale})`,
-                        transformOrigin: 'top left',
-                      } : undefined}
-                    >
-                      <ModernTemplate
-                        data={data}
-                        density={density}
-                        blocks={pageBlocks}
-                        pageIndex={pageIdx}
-                        totalPages={pages.length}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Standard A4 Footer Indicator. The PDF has no footer, so with "Fit to 1 Page" it sits in the
-                      bottom margin to leave the content as much room as it has in the PDF. */}
-                  <footer
-                    data-preview-only="true"
-                    className={`preview-only-footer pt-2 border-t border-neutral-200 flex items-center justify-between text-[10px] text-neutral-400 select-none font-sans ${
-                      pageMode === 'one_page' ? 'absolute inset-x-6 bottom-0 sm:inset-x-8 sm:bottom-1' : 'mt-auto'
-                    }`}
-                  >
-                    <div className="flex items-center space-x-2">
-                      <span className="font-medium text-neutral-600">ResumeCraft</span>
-                      <span>•</span>
-                      <span className="capitalize font-mono">
-                        {pageMode === 'auto' ? 'Auto Fit' : pageMode === 'one_page' ? 'Fit to 1 Page' : 'Multi-Page'}
-                      </span>
-                    </div>
-                    <span className="font-mono text-neutral-500 font-semibold">
-                      Page {pageIdx + 1} of {pages.length}
+                  <div className="flex items-center space-x-2 px-3.5 py-1.5 bg-neutral-100 border border-neutral-300 text-neutral-800 text-xs font-mono font-medium rounded shadow-xs">
+                    <span>--- End of Page {pageIdx} ---</span>
+                    <span className="px-2 py-0.5 rounded bg-neutral-800 text-white font-sans text-[10px] font-bold tracking-wide">
+                      A4 Page Break
                     </span>
-                  </footer>
+                    <span>--- Page {pageIdx + 1} Starts ---</span>
+                  </div>
                 </div>
-              </React.Fragment>
-            ))}
-          </div>
+              )}
+
+              {/* Independent Physical A4 Page Container */}
+              <div 
+                data-page-index={pageIdx}
+                className={`resume-page relative w-[794px] bg-white text-neutral-900 shadow-lg shadow-neutral-400/30 border border-neutral-300 rounded-none flex flex-col justify-between transition-all duration-150 ${PAGE_PADDING[density]}`}
+                style={{ 
+                  width: `${A4_PAGE_WIDTH_PX}px`,
+                  minHeight: `${A4_PAGE_HEIGHT_PX}px`,
+                  height: `${A4_PAGE_HEIGHT_PX}px`,
+                  maxHeight: `${A4_PAGE_HEIGHT_PX}px`,
+                  boxSizing: 'border-box',
+                  overflow: 'hidden',
+                }}
+              >
+                {/* Contained Page Content */}
+                <div className="flex-1 w-full overflow-hidden">
+                  {/* "Fit to 1 Page" lays long content out wider, then scales it down to the page width */}
+                  <div
+                    data-content-scale={contentScale}
+                    className="flow-root"
+                    style={contentScale < 1 ? {
+                      width: `${100 / contentScale}%`,
+                      transform: `scale(${contentScale})`,
+                      transformOrigin: 'top left',
+                    } : undefined}
+                  >
+                    <ModernTemplate
+                      data={data}
+                      density={density}
+                      blocks={pageBlocks}
+                      pageIndex={pageIdx}
+                      totalPages={pages.length}
+                    />
+                  </div>
+                </div>
+
+                {/* Standard A4 Footer Indicator. The PDF has no footer, so with "Fit to 1 Page" it sits in the
+                    bottom margin to leave the content as much room as it has in the PDF. */}
+                <footer
+                  data-preview-only="true"
+                  className={`preview-only-footer pt-2 border-t border-neutral-200 flex items-center justify-between text-[10px] text-neutral-400 select-none font-sans ${
+                    pageMode === 'one_page' ? 'absolute inset-x-6 bottom-0 sm:inset-x-8 sm:bottom-1' : 'mt-auto'
+                  }`}
+                >
+                  <div className="flex items-center space-x-2">
+                    <span className="font-medium text-neutral-600">ResumeCraft</span>
+                    <span>•</span>
+                    <span className="capitalize font-mono">
+                      {pageMode === 'auto' ? 'Auto Fit' : pageMode === 'one_page' ? 'Fit to 1 Page' : 'Multi-Page'}
+                    </span>
+                  </div>
+                  <span className="font-mono text-neutral-500 font-semibold">
+                    Page {pageIdx + 1} of {pages.length}
+                  </span>
+                </footer>
+              </div>
+            </React.Fragment>
+          ))}
         </div>
-      </div>
+      </ScaledCanvas>
     </div>
   );
 }

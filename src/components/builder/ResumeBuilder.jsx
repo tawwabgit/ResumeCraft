@@ -814,7 +814,7 @@ export default function ResumeBuilder({
               </div>
 
               {/* Scrollable Preview Canvas Wrapper */}
-              <div className="max-h-[calc(100vh-10rem)] overflow-y-auto pr-1 pb-4 rounded-2xl">
+              <div className="max-h-[calc(100vh-10rem)] overflow-y-auto [scrollbar-gutter:stable] pr-1 pb-4 rounded-2xl">
                 <ResumePreview 
                   data={resumeData} 
                   zoom={previewZoom} 
