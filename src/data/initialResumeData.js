@@ -4,7 +4,7 @@
  * - Single centralized resume data object
  * - Covers all 14 sections (including social links)
  * - Persisted in localStorage
- * - Meaningful, realistic sample profile for Tawwab Naitey (CS Student / Software Developer)
+ * - Meaningful, realistic sample profile for Jordan Sample (CS Student / Software Developer)
  * - Uses clearly marked sample/demo values without fake personal claims
  */
 
@@ -13,15 +13,15 @@ export const INITIAL_RESUME_DATA = {
   template: 'modern',
   pageMode: 'auto', // 'auto' | 'one_page' | 'multi_page'
   personalInfo: {
-    fullName: 'Tawwab Naitey',
+    fullName: 'Jordan Sample',
     jobTitle: 'Computer Science Student / Software Developer',
     photoUrl: '',
-    email: 'tawwab.naitey@example.com',
+    email: 'jordan.sample@example.com',
     phone: '+91 XXXXX XXXXX',
     location: 'Maharashtra, India (Demo)',
-    linkedin: 'https://linkedin.com/in/tawwab-naitey-demo',
-    github: 'https://github.com/tawwab-naitey-demo',
-    portfolio: 'https://tawwabnaitey.demo',
+    linkedin: 'https://linkedin.com/in/jordan-sample-demo',
+    github: 'https://github.com/jordan-sample-demo',
+    portfolio: 'https://jordansample.example',
   },
   professionalSummary:
     'Dedicated Computer Science student and aspiring software developer with solid foundations in Python, JavaScript, React, and SQL database systems. Experienced in building full-stack web applications, machine learning prediction models, and embedded IoT hardware prototypes through hands-on academic projects. Passionate about clean code, effective problem solving, and collaborating in team environments to develop reliable, user-focused software solutions.',

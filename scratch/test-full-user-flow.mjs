@@ -145,7 +145,7 @@ async function run() {
       };
 
       // 1. Personal Info
-      const fullNameInput = document.querySelector('input[placeholder*="Full Name"]') || document.querySelector('input[value*="Tawwab"]');
+      const fullNameInput = document.querySelector('input[placeholder*="Full Name"]') || document.querySelector('input[value*="Jordan"]');
       if (fullNameInput) {
         setInput(fullNameInput, 'Dr. Sarah Connor');
       }

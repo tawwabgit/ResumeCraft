@@ -47,7 +47,7 @@ export default function BuilderPlaceholderView({ onBackToLanding, resumeData }) 
               </span>
             </div>
             <div className="text-slate-500 font-mono text-[11px] truncate">
-              Active profile: {resumeData?.personalInfo?.fullName || 'Tawwab Naitey'} ({resumeData?.personalInfo?.jobTitle})
+              Active profile: {resumeData?.personalInfo?.fullName || 'Jordan Sample'} ({resumeData?.personalInfo?.jobTitle})
             </div>
             <div className="text-slate-500 font-mono text-[11px]">
               Template selected: <span className="font-semibold capitalize text-brand-600">{resumeData?.template || 'modern'}</span>

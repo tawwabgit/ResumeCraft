@@ -38,7 +38,7 @@ export default function PersonalInfoSection({ data, onChange }) {
             <input
               type="text"
               required
-              placeholder="e.g. Tawwab Naitey"
+              placeholder="e.g. Jordan Sample"
               value={personal.fullName || ''}
               onChange={(e) => handleChange('fullName', e.target.value)}
               className="w-full pl-10 pr-3.5 py-2.5 bg-white rounded-xl border border-slate-300 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition-all"

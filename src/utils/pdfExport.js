@@ -29,7 +29,7 @@ const RASTER_SCALE = 6; // Resolution of icons and of characters the PDF font do
 
 /**
  * Generates a clean, sanitized filename based on the user's full name.
- * Example: "Tawwab Naitey" -> "Tawwab_Naitey_Resume.pdf"
+ * Example: "Jordan Sample" -> "Jordan_Sample_Resume.pdf"
  *
  * @param {string} fullName
  * @returns {string}

@@ -90,13 +90,13 @@ export default function HeroSection({ onCreateResume, onExploreTemplates }) {
               <div className="p-6 sm:p-8 space-y-5 text-left text-xs leading-normal">
                 {/* Personal Information Header */}
                 <div className="border-b border-slate-200 pb-4">
-                  <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Tawwab Naitey</h2>
+                  <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Jordan Sample</h2>
                   <p className="text-xs sm:text-sm font-semibold text-brand-600 mt-0.5">Computer Science Student / Software Developer</p>
                   
                   <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-slate-500 text-[11px]">
                     <span className="flex items-center space-x-1">
                       <Mail className="w-3 h-3 text-slate-400" />
-                      <span>tawwab.naitey@example.com</span>
+                      <span>jordan.sample@example.com</span>
                     </span>
                     <span className="flex items-center space-x-1">
                       <Phone className="w-3 h-3 text-slate-400" />
@@ -108,7 +108,7 @@ export default function HeroSection({ onCreateResume, onExploreTemplates }) {
                     </span>
                     <span className="flex items-center space-x-1">
                       <Globe className="w-3 h-3 text-slate-400" />
-                      <span>tawwabnaitey.demo</span>
+                      <span>jordansample.example</span>
                     </span>
                   </div>
                 </div>
