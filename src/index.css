@@ -1,0 +1,71 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    scroll-behavior: smooth;
+  }
+}
+
+.resume-serif {
+  font-family: Georgia, "Times New Roman", Times, serif;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Hide scrollbars utility */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* PDF Export & Print Page-Break Helpers */
+.avoid-break {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.avoid-break-after {
+  break-after: avoid;
+  page-break-after: avoid;
+}
+
+.avoid-break-before {
+  break-before: avoid;
+  page-break-before: avoid;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+  }
+  .avoid-break {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .preview-only-footer {
+    display: none !important;
+  }
+}
